@@ -2,6 +2,15 @@
 
 Notable changes are listed newest first.
 
+## 0.3.2 - 2026-12-20
+
+- Added 39, 48, 60, and 70 mm wrap length presets to the web editor.
+  The default remains 48 mm on 24 mm tape.
+- Made more room for the label preview on small screens.
+- Verified Pillow 13 output with PNG tests for repeated text, print dimensions,
+  and blank tape margins across all four presets.
+- Moved macOS checks and release builds to the macOS 15 runner.
+
 ## 0.3.1 - 2026-09-02
 
 - Made macOS and Linux service upgrades rollback safely after failed health checks.

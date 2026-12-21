@@ -89,6 +89,10 @@ class LabelmakerServerTests(unittest.TestCase):
 
         self.assertIn("Cable Labelmaker", body)
         self.assertIn("Print All", body)
+        for length in (39, 48, 60, 70):
+            self.assertRegex(
+                body, rf'<button[^>]*value="{length}"[^>]*>{length} mm</button>'
+            )
         self.assertNotIn("image-rendering: pixelated", body)
 
     def test_health_identifies_the_running_version(self):

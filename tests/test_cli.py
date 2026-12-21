@@ -144,6 +144,46 @@ class CliTests(unittest.TestCase):
             self.assertEqual(str(output.resolve()), payload["path"])
             self.assertEqual(48, payload["length_mm"])
 
+    def test_preview_matches_the_printed_png_at_each_wrap_length_preset(self):
+        # Physical dimensions at 180 dpi, independent of the renderer's conversion.
+        cases = (
+            (39, 276, "RACK"),
+            (48, 340, "MAC MINI -> SWITCH 08"),
+            (60, 425, "POWER ↔ UPS"),
+            (70, 496, "ROUTER P3 | FLEX P9 | 2.5G UPLINK"),
+        )
+        for length, width, label in cases:
+            with (
+                self.subTest(length=length),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                output = Path(directory) / "preview.png"
+                printer = FakePrinter()
+                args = [label, "--length", str(length)]
+                code, _, error = self.run_cli(
+                    ["preview", *args, "--output", str(output)], printer
+                )
+                self.assertEqual(0, code, error)
+                self.assertEqual([], printer.printed)
+                code, _, error = self.run_cli(["print", *args], printer)
+                self.assertEqual(0, code, error)
+                self.assertEqual(1, len(printer.printed))
+
+                with (
+                    Image.open(output) as preview,
+                    Image.open(io.BytesIO(printer.printed[0])) as printed,
+                ):
+                    for image in (preview, printed):
+                        self.assertEqual("PNG", image.format)
+                        self.assertEqual("1", image.mode)
+                        self.assertEqual((0, 255), image.getextrema())
+                    self.assertEqual((width, 170), preview.size)
+                    self.assertEqual((width, 128), printed.size)
+                    # Each unprintable margin is 21 dots of white tape.
+                    expected = Image.new("1", (width, 170), "white")
+                    expected.paste(printed, (0, 21))
+                    self.assertEqual(expected.tobytes(), preview.tobytes())
+
     def test_preview_rejects_more_than_three_lines_as_input_error(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "invalid.png"
