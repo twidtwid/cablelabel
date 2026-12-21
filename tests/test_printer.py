@@ -92,26 +92,34 @@ class PtouchPrinterTests(unittest.TestCase):
         printer = PtouchPrinter(Path("/tmp/ptouch"))
 
         with patch("cable_labelmaker.printer.subprocess.run") as run:
-            run.return_value = subprocess.CompletedProcess([], 1, "", "Device not found")
+            run.return_value = subprocess.CompletedProcess(
+                [], 1, "", "Device not found"
+            )
             with self.assertRaisesRegex(PrinterError, "Device not found"):
                 printer.print_image(Path("/tmp/label.png"))
 
     def test_timeout_has_physical_recovery_step(self):
         printer = PtouchPrinter(Path("/tmp/ptouch"))
 
-        with patch(
-            "cable_labelmaker.printer.subprocess.run",
-            side_effect=subprocess.TimeoutExpired("ptouch", 30),
+        with (
+            patch(
+                "cable_labelmaker.printer.subprocess.run",
+                side_effect=subprocess.TimeoutExpired("ptouch", 30),
+            ),
+            self.assertRaisesRegex(PrinterError, "Power-cycle"),
         ):
-            with self.assertRaisesRegex(PrinterError, "Power-cycle"):
-                printer.print_image(Path("/tmp/label.png"))
+            printer.print_image(Path("/tmp/label.png"))
 
     def test_missing_print_engine_has_build_recovery_step(self):
         printer = PtouchPrinter(Path("/tmp/ptouch"))
 
-        with patch("cable_labelmaker.printer.subprocess.run", side_effect=FileNotFoundError):
-            with self.assertRaisesRegex(PrinterError, "Rebuild Cable Labelmaker"):
-                printer.info()
+        with (
+            patch(
+                "cable_labelmaker.printer.subprocess.run", side_effect=FileNotFoundError
+            ),
+            self.assertRaisesRegex(PrinterError, "Rebuild Cable Labelmaker"),
+        ):
+            printer.info()
 
 
 if __name__ == "__main__":

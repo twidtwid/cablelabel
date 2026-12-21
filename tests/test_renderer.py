@@ -1,7 +1,10 @@
 import unittest
+from itertools import groupby
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+
+from PIL import Image, ImageOps
 
 from cable_labelmaker.renderer import (
     DEFAULT_LENGTH_MM,
@@ -12,6 +15,7 @@ from cable_labelmaker.renderer import (
     _font_path,
     _split_lines,
     mm_to_px,
+    render_many,
     render_wrap_label,
 )
 
@@ -23,7 +27,10 @@ class WrapLabelRendererTests(unittest.TestCase):
             FONT_CANDIDATES[3],
         )
         self.assertTrue(
-            any(str(candidate).startswith("/usr/share/fonts/") for candidate in FONT_CANDIDATES[4:])
+            any(
+                str(candidate).startswith("/usr/share/fonts/")
+                for candidate in FONT_CANDIDATES[4:]
+            )
         )
 
     def test_font_path_uses_a_later_available_candidate(self):
@@ -43,24 +50,24 @@ class WrapLabelRendererTests(unittest.TestCase):
 
         self.assertEqual((mm_to_px(DEFAULT_LENGTH_MM), PRINT_HEIGHT_PX), image.size)
 
-    def test_label_contains_several_repeated_readable_zones(self):
-        image = render_wrap_label("SWITCH 08")
-        pixels = image.convert("L")
-        occupied_columns = [
-            any(pixels.getpixel((x, y)) < 128 for y in range(pixels.height))
-            for x in range(pixels.width)
-        ]
-        runs = 0
-        in_run = False
-        for occupied in occupied_columns:
-            if occupied and not in_run:
-                runs += 1
-            in_run = occupied
-
-        self.assertGreaterEqual(runs, 3)
+    def test_batch_pngs_repeat_each_stack_at_least_three_times(self):
+        labels = ["SWITCH 08", "RACK -> NAS", "UPS | PDU | RACK"]
+        with TemporaryDirectory() as directory:
+            paths = render_many(labels, Path(directory), length_mm=39)
+            self.assertEqual(len(labels), len(paths))
+            for lines, path in enumerate(paths, start=1):
+                with self.subTest(lines=lines), Image.open(path) as image:
+                    # Each rotated line forms a band of columns containing ink.
+                    ink = ImageOps.invert(image.convert("L"))
+                    columns, _ = ink.getprojection()
+                    bands = sum(occupied for occupied, _ in groupby(columns))
+                    self.assertGreaterEqual(bands, 3 * lines)
+                    self.assertEqual(0, bands % lines)
 
     def test_endpoint_separator_creates_two_lines(self):
-        self.assertEqual(("MAC MINI", "SWITCH 08"), _split_lines("MAC MINI -> SWITCH 08"))
+        self.assertEqual(
+            ("MAC MINI", "SWITCH 08"), _split_lines("MAC MINI -> SWITCH 08")
+        )
 
     def test_repeated_separators_create_three_lines(self):
         self.assertEqual(

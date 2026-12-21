@@ -9,14 +9,15 @@ directly to a Brother PT-D600 over USB.
 ## What it does
 
 - Repeats compact, rotated text around the cable for visibility from several sides.
-- Supports one, two, or three stacked lines with a consistent 20-dot type size.
+- Fits one, two, or three stacked lines using type up to 20 dots high.
 - Previews the full 24 mm tape, including the printer's unprintable margins.
 - Prints one label or a batch directly over USB.
 - Runs locally by default and can optionally be exposed inside a Tailscale tailnet.
 - Supports Apple silicon macOS and x86_64/arm64 Linux.
 
-The default label is 48 mm long. This leaves enough overlap for a durable wrap
-on typical network cables.
+The default label is 48 mm long. In v0.3.2, the web editor adds wrap length
+presets for 39, 48, 60, and 70 mm. You can still enter any whole number from
+39 to 70 mm. Tape width stays at 24 mm.
 
 ## Install a release
 
@@ -108,7 +109,9 @@ ROUTER P3 | FLEX P9 | 2.5G
 OFFICE -> SWITCH 08
 ```
 
-Clean the cable, wrap firmly, and overlap at least 12 mm of tape onto itself.
+Measure around the cable and add at least 12 mm for overlap. For example,
+choose the 60 mm preset for a 45 mm circumference to leave 15 mm of overlap.
+Clean the cable before wrapping the label firmly around it.
 
 ## Command line
 
@@ -124,6 +127,7 @@ Check the connected printer and make a preview without using tape:
 ```sh
 cablelabel status
 cablelabel preview "AT&T UPLINK" --output att-uplink.png
+cablelabel preview "POWER ↔ UPS" --length 60 --output power.png
 ```
 
 Printing is an explicit command. Multiple arguments form a batch, `--copies`
@@ -230,6 +234,18 @@ Run the platform-specific gate used by CI:
 
 ```sh
 make check
+```
+
+The image tests use Pillow 13 to open the preview and printer PNGs.
+They check that the printable pixels match and that both 21-dot margins
+stay white. No USB printer is required.
+
+You can also run the Python tests and lint checks separately.
+
+```sh
+uv run --python 3.12 --with-requirements requirements.txt --with pytest python -m pytest -q
+uv run --with ruff ruff check .
+uv run --with ruff ruff format --check .
 ```
 
 Runtime configuration:

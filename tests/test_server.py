@@ -4,6 +4,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
@@ -82,21 +83,31 @@ class LabelmakerServerTests(unittest.TestCase):
             body = response.read().decode()
             self.assertEqual("DENY", response.headers["X-Frame-Options"])
             self.assertEqual("nosniff", response.headers["X-Content-Type-Options"])
-            self.assertEqual("frame-ancestors 'none'", response.headers["Content-Security-Policy"])
+            self.assertEqual(
+                "frame-ancestors 'none'", response.headers["Content-Security-Policy"]
+            )
 
         self.assertIn("Cable Labelmaker", body)
         self.assertIn("Print All", body)
+        for length in (39, 48, 60, 70):
+            self.assertRegex(
+                body, rf'<button[^>]*value="{length}"[^>]*>{length} mm</button>'
+            )
         self.assertNotIn("image-rendering: pixelated", body)
 
     def test_health_identifies_the_running_version(self):
-        with urllib.request.urlopen(self.base_url + "/api/health", timeout=2) as response:
+        with urllib.request.urlopen(
+            self.base_url + "/api/health", timeout=2
+        ) as response:
             payload = json.load(response)
 
         self.assertEqual("cablelabel", payload["name"])
         self.assertRegex(payload["version"], r"^\d+\.\d+\.\d+$")
 
     def test_preview_models_the_full_tape_around_the_printer_bitmap(self):
-        with self.post("/api/preview", {"label": "MAC MINI -> SWITCH 08", "length": 48}) as response:
+        with self.post(
+            "/api/preview", {"label": "MAC MINI -> SWITCH 08", "length": 48}
+        ) as response:
             image = Image.open(BytesIO(response.read())).convert("1")
 
         self.assertEqual("image/png", response.headers.get_content_type())
@@ -104,13 +115,19 @@ class LabelmakerServerTests(unittest.TestCase):
 
         printer_bitmap = render_wrap_label("MAC MINI -> SWITCH 08")
         margin = (image.height - printer_bitmap.height) // 2
-        printed_area = image.crop((0, margin, image.width, margin + printer_bitmap.height))
+        printed_area = image.crop(
+            (0, margin, image.width, margin + printer_bitmap.height)
+        )
 
         self.assertEqual(printer_bitmap.tobytes(), printed_area.tobytes())
-        self.assertEqual((255, 255), image.crop((0, 0, image.width, margin)).getextrema())
+        self.assertEqual(
+            (255, 255), image.crop((0, 0, image.width, margin)).getextrema()
+        )
         self.assertEqual(
             (255, 255),
-            image.crop((0, margin + printer_bitmap.height, image.width, image.height)).getextrema(),
+            image.crop(
+                (0, margin + printer_bitmap.height, image.width, image.height)
+            ).getextrema(),
         )
 
     def test_print_all_sends_every_label_to_printer(self):
@@ -176,7 +193,9 @@ class LabelmakerServerTests(unittest.TestCase):
         )
 
         self.assertEqual(403, error.code)
-        self.assertEqual("Cross-origin requests are not allowed", json.load(error)["error"])
+        self.assertEqual(
+            "Cross-origin requests are not allowed", json.load(error)["error"]
+        )
         self.assertEqual([], self.printer.printed)
 
     def test_non_json_content_type_is_rejected(self):
@@ -185,7 +204,9 @@ class LabelmakerServerTests(unittest.TestCase):
         )
 
         self.assertEqual(403, error.code)
-        self.assertEqual("Content-Type must be application/json", json.load(error)["error"])
+        self.assertEqual(
+            "Content-Type must be application/json", json.load(error)["error"]
+        )
         self.assertEqual([], self.printer.printed)
 
     def test_malformed_json_is_rejected(self):
@@ -213,7 +234,6 @@ class LabelmakerServerTests(unittest.TestCase):
     def test_printer_status_does_not_overlap_print_job(self):
         started = threading.Event()
         release = threading.Event()
-        errors = []
 
         class BlockingPrinter(FakePrinter):
             def print_image(self, path):
@@ -225,27 +245,25 @@ class LabelmakerServerTests(unittest.TestCase):
         self.server.printer = BlockingPrinter()
 
         def print_label():
-            try:
-                with self.post("/api/print", {"labels": ["LOCK TEST"], "length": 48}):
-                    pass
-            except Exception as exc:
-                errors.append(exc)
+            with self.post(
+                "/api/print", {"labels": ["LOCK TEST"], "length": 48}
+            ) as response:
+                return json.load(response)
 
-        print_thread = threading.Thread(target=print_label)
-        print_thread.start()
-        self.assertTrue(started.wait(timeout=2))
-        try:
-            with self.assertRaises(urllib.error.HTTPError) as error:
-                urllib.request.urlopen(self.base_url + "/api/status", timeout=2)
-            self.assertEqual(409, error.exception.code)
-            payload = json.load(error.exception)
-            self.assertEqual("A print job is running", payload["detail"])
-            self.assertEqual("busy", payload["reason"])
-            self.assertTrue(payload["retryable"])
-        finally:
-            release.set()
-            print_thread.join(timeout=2)
-        self.assertEqual([], errors)
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            job = executor.submit(print_label)
+            try:
+                self.assertTrue(started.wait(timeout=2))
+                with self.assertRaises(urllib.error.HTTPError) as error:
+                    urllib.request.urlopen(self.base_url + "/api/status", timeout=2)
+                self.assertEqual(409, error.exception.code)
+                payload = json.load(error.exception)
+                self.assertEqual("A print job is running", payload["detail"])
+                self.assertEqual("busy", payload["reason"])
+                self.assertTrue(payload["retryable"])
+            finally:
+                release.set()
+            self.assertEqual({"printed": 1}, job.result(timeout=2))
 
     def test_external_printer_lock_rejects_web_print_job(self):
         external_lock = PrinterLock(self.printer_lock.path)
@@ -264,10 +282,18 @@ class LabelmakerServerTests(unittest.TestCase):
         self.assertEqual([], self.printer.printed)
 
     def test_invalid_length_is_rejected(self):
+        for length in (200, True, "48"):
+            with self.subTest(length=length):
+                with self.assertRaises(urllib.error.HTTPError) as error:
+                    self.post("/api/preview", {"label": "TEST", "length": length})
+                self.assertEqual(400, error.exception.code)
+
+    def test_print_rejects_a_string_in_place_of_a_batch(self):
         with self.assertRaises(urllib.error.HTTPError) as error:
-            self.post("/api/preview", {"label": "TEST", "length": 200})
+            self.post("/api/print", {"labels": "TEST"})
 
         self.assertEqual(400, error.exception.code)
+        self.assertEqual([], self.printer.printed)
 
     def test_non_object_payload_is_rejected(self):
         request = urllib.request.Request(
@@ -315,7 +341,9 @@ class LabelmakerHelpersTests(unittest.TestCase):
 
     def test_browser_opening_defaults_on_and_accepts_binary_values(self):
         self.assertTrue(open_browser_from_environment({}))
-        self.assertFalse(open_browser_from_environment({"CABLELABEL_OPEN_BROWSER": "0"}))
+        self.assertFalse(
+            open_browser_from_environment({"CABLELABEL_OPEN_BROWSER": "0"})
+        )
         self.assertTrue(open_browser_from_environment({"CABLELABEL_OPEN_BROWSER": "1"}))
 
     def test_browser_opening_rejects_invalid_value(self):
@@ -350,9 +378,10 @@ class LabelmakerHelpersTests(unittest.TestCase):
                 return
 
         urls = []
-        with patch("cable_labelmaker.server.threading.Timer", ImmediateTimer), patch(
-            "cable_labelmaker.server.webbrowser.open_new_tab"
-        ) as open_tab:
+        with (
+            patch("cable_labelmaker.server.threading.Timer", ImmediateTimer),
+            patch("cable_labelmaker.server.webbrowser.open_new_tab") as open_tab,
+        ):
             run_server(
                 10462,
                 (),

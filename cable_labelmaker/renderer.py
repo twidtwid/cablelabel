@@ -3,12 +3,11 @@
 import math
 import re
 import sys
+from collections.abc import Iterable, Sequence
 from functools import lru_cache
 from pathlib import Path
-from typing import Iterable, Sequence, Tuple
 
 from PIL import Image, ImageDraw, ImageFont
-
 
 DPI = 180
 TAPE_HEIGHT_MM = 24
@@ -48,15 +47,23 @@ def _normalise_text(text: str) -> str:
     return cleaned.upper()
 
 
-def _split_lines(text: str) -> Tuple[str, ...]:
-    lines = tuple(part.strip() for part in re.split(r"\s*(?:<->|↔|->|→|\|)\s*", text) if part.strip())
+def _split_lines(text: str) -> tuple[str, ...]:
+    lines = tuple(
+        part.strip()
+        for part in re.split(r"\s*(?:<->|↔|->|→|\|)\s*", text)
+        if part.strip()
+    )
     if len(lines) > 3:
         raise ValueError("Cable labels support at most three text lines")
     return lines or (text,)
 
 
-def _text_bbox(draw: ImageDraw.ImageDraw, lines: Sequence[str], font: ImageFont.FreeTypeFont):
-    return draw.multiline_textbbox((0, 0), "\n".join(lines), font=font, spacing=2, align="center")
+def _text_bbox(
+    draw: ImageDraw.ImageDraw, lines: Sequence[str], font: ImageFont.FreeTypeFont
+):
+    return draw.multiline_textbbox(
+        (0, 0), "\n".join(lines), font=font, spacing=2, align="center"
+    )
 
 
 @lru_cache(maxsize=32)
@@ -107,9 +114,14 @@ def render_wrap_label(text: str, length_mm: float = DEFAULT_LENGTH_MM) -> Image.
     repeat = _rotated_repeat(normalised)
     gap = 15
     repeat_count = max(3, (width + gap) // (repeat.width + gap))
-    while repeat_count * repeat.width + (repeat_count - 1) * gap > width - 8 and gap > 4:
+    while (
+        repeat_count * repeat.width + (repeat_count - 1) * gap > width - 8 and gap > 4
+    ):
         gap -= 1
-    while repeat_count * repeat.width + (repeat_count - 1) * gap > width - 8 and repeat_count > 3:
+    while (
+        repeat_count * repeat.width + (repeat_count - 1) * gap > width - 8
+        and repeat_count > 3
+    ):
         repeat_count -= 1
 
     content_width = repeat_count * repeat.width + (repeat_count - 1) * gap
@@ -132,7 +144,9 @@ def render_tape_preview(text: str, length_mm: float = DEFAULT_LENGTH_MM) -> Imag
     return tape
 
 
-def render_many(labels: Iterable[str], output_dir: Path, length_mm: float = DEFAULT_LENGTH_MM):
+def render_many(
+    labels: Iterable[str], output_dir: Path, length_mm: float = DEFAULT_LENGTH_MM
+):
     """Render labels into numbered PNG files and return their paths."""
     output_dir.mkdir(parents=True, exist_ok=True)
     paths = []
