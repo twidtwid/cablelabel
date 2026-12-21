@@ -23,7 +23,10 @@ class WrapLabelRendererTests(unittest.TestCase):
             FONT_CANDIDATES[3],
         )
         self.assertTrue(
-            any(str(candidate).startswith("/usr/share/fonts/") for candidate in FONT_CANDIDATES[4:])
+            any(
+                str(candidate).startswith("/usr/share/fonts/")
+                for candidate in FONT_CANDIDATES[4:]
+            )
         )
 
     def test_font_path_uses_a_later_available_candidate(self):
@@ -60,7 +63,9 @@ class WrapLabelRendererTests(unittest.TestCase):
         self.assertGreaterEqual(runs, 3)
 
     def test_endpoint_separator_creates_two_lines(self):
-        self.assertEqual(("MAC MINI", "SWITCH 08"), _split_lines("MAC MINI -> SWITCH 08"))
+        self.assertEqual(
+            ("MAC MINI", "SWITCH 08"), _split_lines("MAC MINI -> SWITCH 08")
+        )
 
     def test_repeated_separators_create_three_lines(self):
         self.assertEqual(

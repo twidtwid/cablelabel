@@ -161,9 +161,7 @@ class CliTests(unittest.TestCase):
             "cable_labelmaker.cli.render_tape_preview",
             side_effect=RuntimeError("font unavailable"),
         ):
-            code, stdout, stderr = self.run_cli(
-                ["--json", "preview", "TEST"]
-            )
+            code, stdout, stderr = self.run_cli(["--json", "preview", "TEST"])
 
         self.assertEqual(cli.EXIT_ERROR, code)
         self.assertEqual("", stderr)
@@ -206,9 +204,7 @@ class CliTests(unittest.TestCase):
     def test_invalid_command_is_not_hidden_by_json_discovery(self):
         for flag in ("--help", "--version"):
             with self.subTest(flag=flag):
-                code, stdout, stderr = self.run_cli(
-                    ["--json", "not-a-command", flag]
-                )
+                code, stdout, stderr = self.run_cli(["--json", "not-a-command", flag])
 
                 self.assertEqual(cli.EXIT_USAGE, code)
                 self.assertEqual("", stderr)
@@ -276,9 +272,7 @@ class CliTests(unittest.TestCase):
         printer = FakePrinter()
         labels = [f"LABEL {index}" for index in range(MAX_BATCH_SIZE + 1)]
 
-        code, stdout, stderr = self.run_cli(
-            ["--json", "print", *labels], printer
-        )
+        code, stdout, stderr = self.run_cli(["--json", "print", *labels], printer)
 
         self.assertEqual(cli.EXIT_USAGE, code)
         self.assertEqual("", stderr)
@@ -287,9 +281,7 @@ class CliTests(unittest.TestCase):
 
     def test_stdin_batch_limit_rejects_before_printing(self):
         printer = FakePrinter()
-        labels = "\n".join(
-            f"LABEL {index}" for index in range(MAX_BATCH_SIZE + 1)
-        )
+        labels = "\n".join(f"LABEL {index}" for index in range(MAX_BATCH_SIZE + 1))
 
         code, stdout, stderr = self.run_cli(
             ["--json", "print", "--stdin"], printer, labels
@@ -323,9 +315,7 @@ class CliTests(unittest.TestCase):
             "cable_labelmaker.cli.render_many",
             side_effect=RuntimeError("font unavailable"),
         ):
-            code, stdout, stderr = self.run_cli(
-                ["--json", "print", "TEST"]
-            )
+            code, stdout, stderr = self.run_cli(["--json", "print", "TEST"])
 
         self.assertEqual(cli.EXIT_ERROR, code)
         self.assertEqual("", stderr)

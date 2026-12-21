@@ -18,13 +18,12 @@ from .printer import (
 from .renderer import DEFAULT_LENGTH_MM, render_many, render_tape_preview
 from .server import (
     create_server,
-    main as serve_from_environment,
     open_browser_from_environment,
     port_from_environment,
     run_server,
     trusted_origins_from_environment,
 )
-
+from .server import main as serve_from_environment
 
 EXIT_OK = 0
 EXIT_ERROR = 1
@@ -60,7 +59,9 @@ def _port(value: str) -> int:
     try:
         port = int(value)
     except ValueError as exc:
-        raise argparse.ArgumentTypeError("port must be an integer from 0 to 65535") from exc
+        raise argparse.ArgumentTypeError(
+            "port must be an integer from 0 to 65535"
+        ) from exc
     if not 0 <= port <= 65535:
         raise argparse.ArgumentTypeError("port must be an integer from 0 to 65535")
     return port
@@ -70,7 +71,9 @@ def _copies(value: str) -> int:
     try:
         copies = int(value)
     except ValueError as exc:
-        raise argparse.ArgumentTypeError("copies must be an integer from 1 to 100") from exc
+        raise argparse.ArgumentTypeError(
+            "copies must be an integer from 1 to 100"
+        ) from exc
     if not 1 <= copies <= 100:
         raise argparse.ArgumentTypeError("copies must be an integer from 1 to 100")
     return copies
@@ -81,14 +84,22 @@ def build_parser() -> argparse.ArgumentParser:
         prog="cablelabel",
         description="Preview, print, and serve wraparound labels for a Brother PT-D600.",
     )
-    parser.add_argument("--json", action="store_true", help="emit one JSON object to stdout")
-    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument(
+        "--json", action="store_true", help="emit one JSON object to stdout"
+    )
+    parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {__version__}"
+    )
     commands = parser.add_subparsers(dest="command", required=True)
 
     commands.add_parser("status", help="check the USB printer connection")
 
-    preview = commands.add_parser("preview", help="write a print-accurate tape preview PNG")
-    preview.add_argument("label", help="label text; use | or -> to split up to three lines")
+    preview = commands.add_parser(
+        "preview", help="write a print-accurate tape preview PNG"
+    )
+    preview.add_argument(
+        "label", help="label text; use | or -> to split up to three lines"
+    )
     preview.add_argument(
         "-o",
         "--output",
@@ -96,9 +107,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=Path("cable-label-preview.png"),
         help="PNG destination (default: cable-label-preview.png)",
     )
-    preview.add_argument("--length", type=_length, default=DEFAULT_LENGTH_MM, metavar="MM")
+    preview.add_argument(
+        "--length", type=_length, default=DEFAULT_LENGTH_MM, metavar="MM"
+    )
 
-    print_parser = commands.add_parser("print", help="print one or more labels over USB")
+    print_parser = commands.add_parser(
+        "print", help="print one or more labels over USB"
+    )
     print_parser.add_argument(
         "labels",
         nargs="*",
@@ -111,7 +126,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="also read one label per nonblank line from standard input",
     )
     print_parser.add_argument("--copies", type=_copies, default=1)
-    print_parser.add_argument("--length", type=_length, default=DEFAULT_LENGTH_MM, metavar="MM")
+    print_parser.add_argument(
+        "--length", type=_length, default=DEFAULT_LENGTH_MM, metavar="MM"
+    )
 
     serve = commands.add_parser("serve", help="run the local web interface")
     serve.add_argument("--port", type=_port, metavar="PORT")
@@ -324,7 +341,12 @@ def _print(args, printer, printer_lock, stdin, stdout, stderr):
         if lock_acquired:
             printer_lock.release()
 
-    payload = {"command": "print", "ok": True, "printed": len(labels), "total": len(labels)}
+    payload = {
+        "command": "print",
+        "ok": True,
+        "printed": len(labels),
+        "total": len(labels),
+    }
     _emit(
         payload,
         f"Printed {len(labels)} label{'s' if len(labels) != 1 else ''}.",
@@ -410,7 +432,9 @@ def _serve(args, printer, server_factory, stdout, stderr):
 def _json_discovery(arguments, parser, stdout, stderr):
     if "--json" not in arguments:
         return None
-    option_arguments = arguments[: arguments.index("--")] if "--" in arguments else arguments
+    option_arguments = (
+        arguments[: arguments.index("--")] if "--" in arguments else arguments
+    )
     subparsers = next(
         action
         for action in parser._actions
@@ -543,7 +567,7 @@ def main(
                 stdout,
                 stderr,
             )
-    except Exception:
+    except Exception:  # noqa: BLE001 - Preserve JSON output on unexpected failures.
         error = "Cable Labelmaker encountered an unexpected error"
         _emit(
             {"command": args.command, "error": error, "ok": False},

@@ -7,7 +7,6 @@ import sys
 import threading
 from pathlib import Path
 
-
 RESOURCE_ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 PTOUCH_BINARY = RESOURCE_ROOT / "bin" / "ptouch"
 PRINTER_LOCK_PATH = Path("/tmp") / f"cablelabel-printer-{os.getuid()}.lock"
@@ -125,7 +124,9 @@ class PtouchPrinter:
                 "The print engine is missing or cannot run. Rebuild Cable Labelmaker."
             ) from exc
         if result.returncode:
-            detail = (result.stderr or result.stdout or "Printer command failed").strip()
+            detail = (
+                result.stderr or result.stdout or "Printer command failed"
+            ).strip()
             raise PrinterError(detail)
         return (result.stdout or result.stderr).strip()
 

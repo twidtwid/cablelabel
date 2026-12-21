@@ -6,8 +6,8 @@ import sys
 import tempfile
 import threading
 import webbrowser
-from io import BytesIO
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
 from pathlib import Path
 from socketserver import TCPServer
 from urllib.parse import urlparse
@@ -23,7 +23,6 @@ from .printer import (
 )
 from .renderer import DEFAULT_LENGTH_MM, render_many, render_tape_preview
 
-
 RESOURCE_ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 WEB_ROOT = RESOURCE_ROOT / "web"
 APP_PORT = 9462
@@ -35,10 +34,12 @@ class RequestRejected(Exception):
 
 def _length(value) -> int:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError("Wrap length must be a number")
+        raise TypeError("Wrap length must be a number")
     length = int(value)
     if not MIN_LENGTH_MM <= length <= MAX_LENGTH_MM:
-        raise ValueError(f"Wrap length must be between {MIN_LENGTH_MM} and {MAX_LENGTH_MM} mm")
+        raise ValueError(
+            f"Wrap length must be between {MIN_LENGTH_MM} and {MAX_LENGTH_MM} mm"
+        )
     return length
 
 
@@ -137,7 +138,9 @@ class LabelmakerHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _json(self, status, payload):
-        self._send(status, "application/json; charset=utf-8", json.dumps(payload).encode())
+        self._send(
+            status, "application/json; charset=utf-8", json.dumps(payload).encode()
+        )
 
     def _payload(self):
         if self.headers.get("Host") not in self.server.allowed_hosts:
@@ -145,7 +148,11 @@ class LabelmakerHandler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if origin and origin not in self.server.allowed_origins:
             raise RequestRejected("Cross-origin requests are not allowed")
-        if not self.headers.get("Content-Type", "").lower().startswith("application/json"):
+        if (
+            not self.headers.get("Content-Type", "")
+            .lower()
+            .startswith("application/json")
+        ):
             raise RequestRejected("Content-Type must be application/json")
         length = int(self.headers.get("Content-Length", "0"))
         if length <= 0 or length > 65536:
@@ -155,7 +162,7 @@ class LabelmakerHandler(BaseHTTPRequestHandler):
             raise ValueError("Truncated request body")
         payload = json.loads(body)
         if not isinstance(payload, dict):
-            raise ValueError("Request body must be a JSON object")
+            raise TypeError("Request body must be a JSON object")
         return payload
 
     def do_GET(self):
@@ -164,7 +171,9 @@ class LabelmakerHandler(BaseHTTPRequestHandler):
             self._json(200, {"name": "cablelabel", "version": __version__})
             return
         if path == "/":
-            self._send(200, "text/html; charset=utf-8", (WEB_ROOT / "index.html").read_bytes())
+            self._send(
+                200, "text/html; charset=utf-8", (WEB_ROOT / "index.html").read_bytes()
+            )
             return
         if path == "/api/status":
             if not self.server.printer_lock.acquire(blocking=False):
@@ -212,8 +221,10 @@ class LabelmakerHandler(BaseHTTPRequestHandler):
             self._json(400, {"error": str(exc)})
         except PrinterError as exc:
             self._json(503, printer_error_details(str(exc)))
-        except Exception:
-            self._json(500, {"error": "Cable Labelmaker encountered an unexpected error"})
+        except Exception:  # noqa: BLE001 - Return a generic 500 without exposing internals.
+            self._json(
+                500, {"error": "Cable Labelmaker encountered an unexpected error"}
+            )
 
     def _preview(self, payload):
         label = str(payload.get("label", ""))
@@ -225,7 +236,7 @@ class LabelmakerHandler(BaseHTTPRequestHandler):
     def _print(self, payload):
         labels = payload.get("labels")
         if not isinstance(labels, list):
-            raise ValueError("Labels must be a list")
+            raise TypeError("Labels must be a list")
         labels = [normalised for label in labels if (normalised := str(label).strip())]
         if not labels:
             raise ValueError("Add at least one label")
@@ -244,7 +255,9 @@ class LabelmakerHandler(BaseHTTPRequestHandler):
             return
         try:
             with tempfile.TemporaryDirectory(prefix="cable-labels-") as directory:
-                for index, path in enumerate(render_many(labels, Path(directory), length)):
+                for index, path in enumerate(
+                    render_many(labels, Path(directory), length)
+                ):
                     try:
                         self.server.printer.print_image(path)
                     except PrinterError as exc:
